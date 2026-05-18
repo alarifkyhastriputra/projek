@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Tempat Nonton Pela</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:#000;
+color:white;
+overflow:hidden;
+}
+
+.page{
+display:none;
+width:100vw;
+height:100vh;
+}
+
+.active{
+display:flex;
+}
+
+.center{
+justify-content:center;
+align-items:center;
+flex-direction:column;
+gap:15px;
+padding:20px;
+}
+
+input{
+width:100%;
+max-width:350px;
+padding:15px;
+border:none;
+border-radius:15px;
+outline:none;
+background:#1c1c1c;
+color:white;
+font-size:16px;
+}
+
+button{
+padding:15px;
+border:none;
+border-radius:15px;
+background:#ff0050;
+color:white;
+font-weight:bold;
+width:100%;
+max-width:350px;
+font-size:16px;
+}
+
+h1{
+color:#ff0050;
+font-size:35px;
+}
+
+.feed{
+padding:15px;
+overflow-y:auto;
+display:block;
+width:100%;
+height:100%;
+}
+
+.card{
+background:#111;
+border-radius:20px;
+overflow:hidden;
+margin-bottom:20px;
+}
+
+.card video{
+width:100%;
+height:300px;
+object-fit:cover;
+background:black;
+}
+
+.info{
+padding:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.live{
+background:red;
+padding:5px 12px;
+border-radius:20px;
+font-size:13px;
+}
+
+.top{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:15px;
+position:sticky;
+top:0;
+background:black;
+z-index:10;
+}
+
+.liveBtn{
+width:auto;
+padding:10px 20px;
+border-radius:20px;
+}
+
+.streamPage{
+position:relative;
+background:black;
+}
+
+#localVideo{
+width:100%;
+height:100%;
+object-fit:cover;
+background:black;
+}
+
+.topLive{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+padding:15px;
+display:flex;
+justify-content:space-between;
+background:linear-gradient(to bottom,rgba(0,0,0,0.8),transparent);
+z-index:5;
+}
+
+.chat{
+position:absolute;
+bottom:80px;
+left:10px;
+width:70%;
+max-height:250px;
+overflow:auto;
+z-index:5;
+}
+
+.msg{
+background:rgba(0,0,0,0.5);
+padding:10px;
+margin-bottom:10px;
+border-radius:15px;
+font-size:14px;
+}
+
+.bottom{
+position:absolute;
+bottom:15px;
+left:10px;
+right:10px;
+display:flex;
+gap:10px;
+z-index:5;
+}
+
+.bottom input{
+max-width:none;
+}
+
+.send{
+width:60px;
+border-radius:50%;
+}
+
+.exit{
+background:#333;
+width:auto;
+padding:10px 15px;
+border-radius:20px;
+}
+
+.joinText{
+padding:10px 15px;
+font-size:14px;
+color:#aaa;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage" class="page active center">
+
+<h1>Tempat Nonton Pela</h1>
+
+<input type="text" id="username" placeholder="Masukkan Username">
+
+<button onclick="login()">MASUK</button>
+
+</div>
+
+<!-- HOME -->
+<div id="homePage" class="page">
+
+<div style="width:100%;height:100%;">
+
+<div class="top">
+
+<h2>LIVE STREAM</h2>
+
+<button class="liveBtn" onclick="startStream()">
+MULAI LIVE
+</button>
+
+</div>
+
+<div class="feed" id="feed"></div>
+
+</div>
+
+</div>
+
+<!-- STREAM -->
+<div id="streamPage" class="page streamPage">
+
+<video id="localVideo" autoplay muted playsinline></video>
+
+<div class="topLive">
+
+<div class="live">LIVE</div>
+
+<button class="exit" onclick="backHome()">
+STOP LIVE
+</button>
+
+</div>
+
+<div class="chat" id="chat"></div>
+
+<div class="bottom">
+
+<input type="text" id="msg" placeholder="Ketik pesan...">
+
+<button class="send" onclick="sendMsg()">➤</button>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getDatabase,
+ref,
+set,
+push,
+onChildAdded,
+onValue,
+remove
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyCZIDtUteM2MiESDJd35gaKPHX_Ht1zL6s",
+authDomain: "projectchat01-d16bc.firebaseapp.com",
+databaseURL: "https://projectchat01-d16bc-default-rtdb.firebaseio.com",
+projectId: "projectchat01-d16bc",
+storageBucket: "projectchat01-d16bc.appspot.com",
+messagingSenderId: "163313653543",
+appId: "1:163313653543:web:a4eba661b33047c311bb02",
+measurementId: "G-7GMCR698MV"
+};
+
+const app = initializeApp(firebaseConfig);
+
+const db = getDatabase(app);
+
+let currentUser = "";
+let localStream = null;
+
+window.login = function(){
+
+const username = document.getElementById("username").value;
+
+if(username.trim()==""){
+alert("Masukkan username");
+return;
+}
+
+currentUser = username;
+
+document.getElementById("loginPage").classList.remove("active");
+
+document.getElementById("homePage").classList.add("active");
+
+loadStreams();
+
+}
+
+function loadStreams(){
+
+const feed = document.getElementById("feed");
+
+onValue(ref(db,"streams"),(snap)=>{
+
+feed.innerHTML="";
+
+snap.forEach((child)=>{
+
+const data = child.val();
+
+const card = document.createElement("div");
+
+card.className="card";
+
+card.innerHTML = `
+
+<video autoplay muted playsinline></video>
+
+<div class="info">
+
+<div>
+<b>${data.user}</b><br>
+<small>Sedang Live</small>
+</div>
+
+<div class="live">LIVE</div>
+
+</div>
+
+<div class="joinText">
+Tap untuk menonton
+</div>
+
+`;
+
+card.onclick = ()=>{
+
+joinStream(data.user);
+
+};
+
+feed.appendChild(card);
+
+});
+
+});
+
+}
+
+window.startStream = async function(){
+
+document.getElementById("homePage").classList.remove("active");
+
+document.getElementById("streamPage").classList.add("active");
+
+const video = document.getElementById("localVideo");
+
+try{
+
+localStream = await navigator.mediaDevices.getDisplayMedia({
+video:{
+frameRate:24
+},
+audio:true
+});
+
+video.srcObject = localStream;
+
+localStream.getVideoTracks()[0].onended = ()=>{
+
+backHome();
+
+};
+
+set(ref(db,"streams/"+currentUser),{
+user:currentUser,
+live:true,
+time:Date.now()
+});
+
+}catch(err){
+
+alert("Screen share dibatalkan");
+
+backHome();
+
+}
+
+}
+
+window.backHome = async function(){
+
+if(localStream){
+
+localStream.getTracks().forEach(track=>{
+track.stop();
+});
+
+}
+
+await remove(ref(db,"streams/"+currentUser));
+
+document.getElementById("localVideo").srcObject = null;
+
+document.getElementById("streamPage").classList.remove("active");
+
+document.getElementById("homePage").classList.add("active");
+
+}
+
+window.joinStream = function(user){
+
+alert("Fitur viewer realtime WebRTC belum dipasang.\n\nSekarang baru tampilan live & sistem room Firebase.");
+
+}
+
+window.sendMsg = function(){
+
+const input = document.getElementById("msg");
+
+if(input.value.trim()=="") return;
+
+push(ref(db,"chat"),{
+user:currentUser,
+text:input.value
+});
+
+input.value="";
+
+}
+
+onChildAdded(ref(db,"chat"),(snap)=>{
+
+const data = snap.val();
+
+const div = document.createElement("div");
+
+div.className="msg";
+
+div.innerHTML = "<b>"+data.user+"</b><br>"+data.text;
+
+document.getElementById("chat").appendChild(div);
+
+});
+
+</script>
+
+</body>
+</html>
